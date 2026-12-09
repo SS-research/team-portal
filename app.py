@@ -115,6 +115,47 @@ def alert_box(al, n):
 
 
 S = load()
+
+
+NAV_FIX = """<script>
+// srcdoc iframe 안에서는 #해시 이동이 안 먹으므로 탭 이동을 직접 처리
+go = function (tab, filters) { STATE.tab = tab; STATE.filters = filters || {}; route(); };
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href^='#']"); if (!a) return;
+  e.preventDefault(); const t = a.getAttribute("href").slice(1).split("?")[0]; if (t) go(t);
+}, true);
+</script>"""
+
+
+def _bundle_html(b):
+    """원래 대시보드(HTML/CSS/JS)를 그대로 띄우고, /api/* 요청은 암호 해제된 스냅샷에서 응답(읽기 전용)."""
+    j = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<" + chr(92) + "/")  # noqa: E731
+    shim = """<script>
+const __API = %s;
+const __ORIG_FETCH = window.fetch;
+window.fetch = async (u, o) => {
+  const path = String(u).split("?")[0].replace(location.origin, "");
+  if (o && o.method && o.method !== "GET") return new Response(JSON.stringify({error: "읽기 전용 화면입니다"}), {status: 403});
+  if (path in __API) return new Response(JSON.stringify(__API[path]), {status: 200, headers: {"Content-Type": "application/json"}});
+  return new Response(JSON.stringify({error: "공유 화면에서는 제공되지 않습니다"}), {status: 404});
+};
+document.addEventListener("click", e => { const a = e.target.closest("a[href^='/api/funnel/doc']"); if (a) { e.preventDefault(); alert("원문 파일은 공유 화면에서 열 수 없습니다"); } }, true);
+</script>""" % j(b["api"])
+    h = b["index"]
+    import re
+    h = re.sub(r'<link rel="stylesheet"[^>]*>', lambda _: "<style>" + b["css"] + "</style>", h)
+    h = re.sub(r'<script src="[^"]*"></script>\s*', "", h)
+    h = h.replace("</body>", shim + "".join("<script>" + x.replace("</script", "<" + chr(92) + "/script") + "</script>" for x in b["js"]) + NAV_FIX + "</body>")
+    return h
+
+
+if S.get("bundle"):
+    st.markdown("<style>.block-container{padding:0.5rem 0.5rem 0 0.5rem;max-width:100%}header[data-testid=stHeader]{display:none}</style>",
+                unsafe_allow_html=True)
+    import streamlit.components.v1 as components
+    components.html(_bundle_html(S["bundle"]), height=2200, scrolling=True)
+    st.caption(f"읽기 전용 · 기준 {S['exported_at'][:16].replace('T', ' ')} KST · 대외비")
+    st.stop()
 rows = [dict(r, si=stg_of(r), v=verd(r)) for r in S["rows"]]
 U = S.get("universe")
 

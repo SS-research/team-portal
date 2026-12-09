@@ -132,6 +132,7 @@ def _bundle_html(b):
     j = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<" + chr(92) + "/")  # noqa: E731
     shim = """<script>
 const __API = %s;
+window.__RO = true;  // read-only
 const __ORIG_FETCH = window.fetch;
 window.fetch = async (u, o) => {
   const path = String(u).split("?")[0].replace(location.origin, "");

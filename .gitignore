@@ -1,0 +1,7 @@
+.env
+*.db
+.streamlit/secrets.toml
+.snapshot_key
+__pycache__/
+*.pyc
+data/snapshot.json
